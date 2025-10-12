@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>百鬼夜行 Photo Transmuter</title>
+    <style>
+        body { font-family: sans-serif; margin: 2em; background-color: #f4f4f9; }
+        h1 { color: #333; }
+        #upload-form { margin-bottom: 2em; }
+        #result-container { background-color: #fff; border: 1px solid #ddd; padding: 1em; white-space: pre-wrap; word-wrap: break-word; }
+        #log-view { font-family: monospace; font-size: 0.9em; color: #555; }
+    </style>
+</head>
+<body>
+
+    <h1>百鬼夜行 照片修改器</h1>
+    <p>上傳一張照片，將裡面的人物變成百鬼夜行中的妖怪！</p>
+
+    <form id="upload-form">
+        <input type="file" id="image-file" name="file" accept="image/*" required>
+        <button type="submit">開始轉換</button>
+    </form>
+
+    <h2>處理流程與結果</h2>
+    <div id="result-container">
+        <p>請上傳圖片以開始...</p>
+        <pre id="log-view"></pre>
+    </div>
+
+    <script>
+        document.getElementById('upload-form').addEventListener('submit', async function(event) {
+            event.preventDefault();
+
+            const fileInput = document.getElementById('image-file');
+            const logView = document.getElementById('log-view');
+            const resultContainer = document.getElementById('result-container');
+
+            if (fileInput.files.length === 0) {
+                logView.textContent = '請先選擇一個有效的圖片檔案。';
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            logView.textContent = '正在上傳並處理圖片...';
+            resultContainer.querySelector('p').style.display = 'none';
+
+            try {
+                const response = await fetch('/api/transform-image/', { // Assuming a proxy to the backend at /api
+                    method: 'POST',
+                    body: formData,
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+
+                let logContent = `處理狀態: ${result.status}\n`;
+                logContent += `檔案名稱: ${result.filename}\n\n`;
+                logContent += `---- 偵測到的人物 ----\n${JSON.stringify(result.detections, null, 2)}\n\n`;
+                logContent += `---- 生成的提示詞 ----\n${JSON.stringify(result.prompts, null, 2)}\n\n`;
+                logContent += `日誌檔案位於: ${result.log_file}`;
+
+                logView.textContent = logContent;
+
+            } catch (error) {
+                logView.textContent = '發生錯誤：' + error.message;
+                console.error('There was a problem with the fetch operation:', error);
+            }
+        });
+    </script>
+
+</body>
+</html>
